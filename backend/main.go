@@ -1,38 +1,128 @@
-// This file is the entry point for our backend application.
 package main
 
 import (
-	"fmt" // A package for printing text to the console or to the response
-	"log" // A package for logging messages, especially errors
-	"net/http" // The main package for building web services in Go
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"strings"
 )
 
-// The handler function is what runs for every incoming web request.
-// It receives the response writer (w) to send data back to the browser,
-// and the request (r) which contains information from the browser.
-func handler(w http.ResponseWriter, r *http.Request) {
-	// THIS IS THE NEW LINE: The "permission slip" (CORS Header)
-	// It tells the browser that any origin ("*") is allowed to access this server.
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+type CreateChapterRequest struct {
+	Name string `json:"name"`
+}
 
-	// Set a response header to let the browser know we're sending plain text.
+func helloHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Content-Type", "text/plain")
-	
-	// Write our message to the response writer, which sends it to the browser.
 	fmt.Fprint(w, "Hello from the SagaScribe Backend!")
 }
 
-// The main function is the starting point of our program.
+func chaptersHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+
+	switch r.Method {
+	case "OPTIONS":
+		w.WriteHeader(http.StatusOK)
+		return
+
+	case "GET":
+		w.Header().Set("Content-Type", "application/json")
+		files, err := os.ReadDir("./manuscript")
+		if err != nil {
+			http.Error(w, "Unable to list chapters", http.StatusInternalServerError)
+			return
+		}
+		var chapters []string
+		for _, file := range files {
+			if !file.IsDir() {
+				chapters = append(chapters, file.Name())
+			}
+		}
+		json.NewEncoder(w).Encode(chapters)
+
+	case "POST":
+		var req CreateChapterRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "Invalid request body", http.StatusBadRequest)
+			return
+		}
+		if req.Name == "" {
+			http.Error(w, "Chapter name is required", http.StatusBadRequest)
+			return
+		}
+		filePath := "./manuscript/" + req.Name
+		if err := os.WriteFile(filePath, []byte(""), 0644); err != nil {
+			http.Error(w, "Failed to create chapter", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprintf(w, "Chapter '%s' created successfully.", req.Name)
+
+	default:
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func singleChapterHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-control-Allow-Headers", "Content-Type")
+	// New: Add DELETE to the list of allowed methods.
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+
+	fileName := strings.TrimPrefix(r.URL.Path, "/api/chapters/")
+	filePath := "./manuscript/" + fileName
+
+	switch r.Method {
+	case "OPTIONS":
+		w.WriteHeader(http.StatusOK)
+		return
+
+	case "GET":
+		content, err := os.ReadFile(filePath)
+		if err != nil {
+			http.Error(w, "Chapter not found", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain")
+		w.Write(content)
+
+	case "POST":
+		newContent, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, "Unable to read request", http.StatusInternalServerError)
+			return
+		}
+		if err := os.WriteFile(filePath, newContent, 0644); err != nil {
+			http.Error(w, "Unable to save chapter", http.StatusInternalServerError)
+			return
+		}
+		fmt.Fprint(w, "Chapter saved successfully.")
+
+	// New: Handle the DELETE request method.
+	case "DELETE":
+		err := os.Remove(filePath)
+		if err != nil {
+			log.Printf("Error deleting file %s: %v", fileName, err)
+			http.Error(w, "Unable to delete chapter", http.StatusInternalServerError)
+			return
+		}
+		fmt.Fprintf(w, "Chapter '%s' deleted successfully.", fileName)
+
+	default:
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
 func main() {
-	// This tells Go's web server that any request for the main URL ("/")
-	// should be handled by our "handler" function.
-	http.HandleFunc("/", handler)
+	http.HandleFunc("/api/hello", helloHandler)
+	http.HandleFunc("/api/chapters", chaptersHandler)
+	http.HandleFunc("/api/chapters/", singleChapterHandler)
 
-	// Print a message to our own terminal to let us know the server has started.
 	fmt.Println("Backend server is running on http://localhost:8080")
-
-	// Start the web server on port 8080. If it fails for any reason,
-	// it will log the error and the program will exit.
-	// The server will run forever until we stop it manually.
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }

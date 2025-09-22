@@ -1,0 +1,1 @@
+The wind howled through the canyons, a lonely sound. A storm was coming!
