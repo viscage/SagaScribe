@@ -1,57 +1,24 @@
 <script>
-	import Header from './Header.svelte';
-	import '../app.css';
-
-	let { children } = $props();
+  import '../app.css';
 </script>
 
-<div class="app">
-	<Header />
+<div class="app-container">
+  <header>
+    <nav>
+      <a href="/">Manuscript</a>
+      <a href="/codex">Codex</a>
+    </nav>
+  </header>
 
-	<main>
-		{@render children()}
-	</main>
-
-	<footer>
-		<p>
-			visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to learn about SvelteKit
-		</p>
-	</footer>
+  <main>
+    <slot />
+  </main>
 </div>
 
 <style>
-	.app {
-		display: flex;
-		flex-direction: column;
-		min-height: 100vh;
-	}
-
-	main {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		padding: 1rem;
-		width: 100%;
-		max-width: 64rem;
-		margin: 0 auto;
-		box-sizing: border-box;
-	}
-
-	footer {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		align-items: center;
-		padding: 12px;
-	}
-
-	footer a {
-		font-weight: bold;
-	}
-
-	@media (min-width: 480px) {
-		footer {
-			padding: 12px 0;
-		}
-	}
+  .app-container { max-width: 1200px; margin: 0 auto; padding: 1em; }
+  header { border-bottom: 2px solid #eee; margin-bottom: 2em; padding-bottom: 1em; }
+  nav { display: flex; gap: 2em; font-size: 1.2em; }
+  nav a { text-decoration: none; color: #555; font-weight: bold; }
+  nav a:hover { color: #000; }
 </style>
